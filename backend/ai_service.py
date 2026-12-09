@@ -3,8 +3,8 @@ import os
 from google import genai
 from google.genai import types
 
-EMBEDDING_MODEL = "text-embedding-004"
-WRITER_MODEL = "gemini-2.5-flash"
+EMBEDDING_MODEL = "gemini-embedding-001"
+WRITER_MODEL = "gemini-3.5-flash-lite"
 
 
 def _get_client():
