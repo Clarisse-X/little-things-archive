@@ -235,3 +235,113 @@ main {
   font-size: 15px;
   cursor: pointer;
 }
+
+/* TOMBOL AI WRITER & SIMILAR MEMORIES */
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.label-row label {
+  margin-top: 0;
+}
+
+.form-section .btn-ai {
+  width: auto;
+  margin-top: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  background-color: #ffd6e0;
+  color: #e0527a;
+  border: 1px solid #f7b6c8;
+  border-radius: 16px;
+  transition: background-color 0.2s;
+}
+
+.form-section .btn-ai:hover:not(:disabled) {
+  background-color: #ffc2d1;
+}
+
+.form-section .btn-ai:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-status {
+  color: #e0527a;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.similar-section {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed #ffd6e0;
+}
+
+.similar-section h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #e0527a;
+}
+
+.similar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.similar-item {
+  background-color: #fff5f7;
+  border: 1px solid #ffd6e0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+.similar-item:hover {
+  background-color: #ffe8ee;
+  transform: translateY(-1px);
+}
+
+.similar-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.similar-item-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #444;
+}
+
+.similar-score {
+  font-size: 11px;
+  background-color: #ffd6e0;
+  color: #e0527a;
+  padding: 2px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.similar-item-snippet {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #777;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.similar-empty {
+  font-size: 12px;
+  color: #999;
+  margin: 0;
+}

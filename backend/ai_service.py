@@ -4,7 +4,7 @@ from google import genai
 from google.genai import types
 
 EMBEDDING_MODEL = "gemini-embedding-001"
-WRITER_MODEL = "gemini-3.5-flash-lite"
+WRITER_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
 
 def _get_client():
@@ -15,28 +15,36 @@ def _get_client():
 
 
 def generate_memory_draft(raw_notes: str, category: str = "random happiness") -> dict:
-    """
-    AI Memory Writer: Mengubah poin singkat pengguna menjadi judul dan cerita kenangan hangat.
-    """
     client = _get_client()
     prompt = f"""
     Kamu adalah asisten penulis jurnal kebahagiaan untuk aplikasi 'Little Things Archive'.
-    Ubah catatan singkat berikut menjadi sebuah kartu kenangan singkat yang hangat, tulus, dan natural (maksimal 2-3 kalimat untuk cerita).
+    Ubah catatan singkat berikut menjadi:
+    1. "title": judul kenangan yang hangat (maksimal 60 karakter).
+    2. "story": cerita kenangan yang rapi, tulus, dan natural (maksimal 2-3 kalimat).
+    3. "caption": caption singkat 1 kalimat puitis/manis yang cocok dibagikan sebagai kutipan momen ini.
 
     Catatan pengguna: "{raw_notes}"
     Kategori: "{category}"
 
-    Kembalikan HANYA dalam format JSON valid dengan kunci "title" (maksimal 60 karakter) dan "story".
+    Kembalikan HANYA dalam format JSON valid dengan kunci "title", "story", dan "caption".
     """
-    response = client.models.generate_content(
-        model=WRITER_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.7,
-        ),
-    )
-    return json.loads(response.text)
+    last_error = None
+    for model_name in WRITER_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.7,
+                    http_options=types.HttpOptions(timeout=12000),
+                ),
+            )
+            return json.loads(response.text)
+        except Exception as err:
+            last_error = err
+            continue
+    raise last_error
 
 
 def generate_embedding(text: str) -> list[float]:

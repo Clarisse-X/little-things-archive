@@ -198,6 +198,7 @@ def ai_write_memory():
         return jsonify({
             "title": draft.get("title", "").strip(),
             "story": draft.get("story", "").strip(),
+            "caption": draft.get("caption", "").strip(),
         }), 200
     except Exception:
         app.logger.exception("AI Memory Writer failed")

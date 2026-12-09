@@ -1,4 +1,5 @@
 const API_URL = "/api/memories";
+const AI_WRITE_URL = "/api/ai/write-memory";
 
 const gallery = document.getElementById("gallery");
 const searchInput = document.getElementById("searchInput");
@@ -7,6 +8,8 @@ const memoryForm = document.getElementById("memoryForm");
 const successMessage = document.getElementById("successMessage");
 const submitBtn = document.getElementById("submitBtn");
 const cancelEditBtn = document.getElementById("cancelEditBtn");
+const aiWriteBtn = document.getElementById("aiWriteBtn");
+const aiStatus = document.getElementById("aiStatus");
 let editingId = null;
 
 const validCategories = ["self-love", "friendship", "achievement", "family", "random happiness"];
@@ -18,6 +21,64 @@ function showMessage(text) {
   p.textContent = text;
   gallery.appendChild(p);
 }
+
+// --- FITUR AI 1: AI MEMORY WRITER ---
+aiWriteBtn.addEventListener("click", async function () {
+  clearErrors();
+  aiStatus.textContent = "";
+
+  const storyInput = document.getElementById("story");
+  const titleInput = document.getElementById("title");
+  const categorySelect = document.getElementById("category");
+
+  const rawNotes = storyInput.value.trim() || titleInput.value.trim();
+  const category = categorySelect.value || "random happiness";
+
+  if (!rawNotes) {
+    document.getElementById("error-story").textContent =
+      "Tulis catatan singkat dulu di kolom cerita atau judul untuk dibantu AI.";
+    storyInput.focus();
+    return;
+  }
+
+  aiWriteBtn.disabled = true;
+  aiWriteBtn.textContent = "⏳ Merangkai...";
+  aiStatus.textContent = "AI sedang merangkai draf kenanganmu...";
+
+  try {
+    const response = await fetch(AI_WRITE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: rawNotes, category: category })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      aiStatus.textContent = "";
+      document.getElementById("error-story").textContent =
+        result.error || "Gagal menghasilkan draf dengan AI.";
+      return;
+    }
+
+    if (result.title) titleInput.value = result.title;
+    if (result.story) storyInput.value = result.story;
+    if (!categorySelect.value) categorySelect.value = category;
+
+    if (result.caption) {
+      aiStatus.textContent = `✨ Draf selesai! Saran caption: "${result.caption}"`;
+    } else {
+      aiStatus.textContent = "✨ Draf selesai! Silakan edit jika perlu lalu klik Simpan Kenangan.";
+    }
+  } catch (error) {
+    aiStatus.textContent = "";
+    document.getElementById("error-story").textContent =
+      "Tidak bisa terhubung ke layanan AI. Pastikan backend berjalan.";
+  } finally {
+    aiWriteBtn.disabled = false;
+    aiWriteBtn.textContent = "✨ Bantu Tulis AI";
+  }
+});
 
 function renderCard(memory) {
   const card = document.createElement("div");
@@ -68,6 +129,66 @@ function renderCard(memory) {
 }
 
 const storyModal = document.getElementById("storyModal");
+const similarList = document.getElementById("similarList");
+
+// --- FITUR AI 2: SIMILAR MEMORIES ---
+async function loadSimilarMemories(memoryId) {
+  similarList.innerHTML = '<p class="similar-empty">Mencari kenangan serupa...</p>';
+
+  try {
+    const response = await fetch(`${API_URL}/${memoryId}/similar`);
+
+    if (response.status === 404) {
+      similarList.innerHTML = '<p class="similar-empty">Belum ada data kemiripan untuk kenangan ini.</p>';
+      return;
+    }
+
+    if (!response.ok) {
+      similarList.innerHTML = '<p class="similar-empty">Kenangan serupa belum tersedia saat ini.</p>';
+      return;
+    }
+
+    const items = await response.json();
+
+    if (!Array.isArray(items) || items.length === 0) {
+      similarList.innerHTML = '<p class="similar-empty">Belum ada kenangan serupa lainnya.</p>';
+      return;
+    }
+
+    similarList.innerHTML = "";
+    items.forEach(function (item) {
+      const div = document.createElement("div");
+      div.className = "similar-item";
+
+      const header = document.createElement("div");
+      header.className = "similar-item-header";
+
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "similar-item-title";
+      titleSpan.textContent = item.title;
+
+      const scoreSpan = document.createElement("span");
+      scoreSpan.className = "similar-score";
+      const pct = Math.max(0, Math.min(100, Math.round((item.similarity_score || 0) * 100)));
+      scoreSpan.textContent = `${pct}% mirip`;
+
+      const snippet = document.createElement("p");
+      snippet.className = "similar-item-snippet";
+      snippet.textContent = item.story;
+
+      header.append(titleSpan, scoreSpan);
+      div.append(header, snippet);
+
+      div.addEventListener("click", function () {
+        openStory(item);
+      });
+
+      similarList.appendChild(div);
+    });
+  } catch (error) {
+    similarList.innerHTML = '<p class="similar-empty">Gagal memuat kenangan serupa.</p>';
+  }
+}
 
 function openStory(memory) {
   document.getElementById("modalCategory").textContent = memory.category;
@@ -76,6 +197,7 @@ function openStory(memory) {
   document.getElementById("modalStory").textContent = memory.story;
   document.getElementById("modalHappiness").textContent = "😊".repeat(memory.happiness_level);
   storyModal.style.display = "flex";
+  loadSimilarMemories(memory.id);
 }
 
 function closeStory() {
@@ -174,6 +296,7 @@ function startEdit(memory) {
 function stopEdit() {
   editingId = null;
   adminPin = "";
+  aiStatus.textContent = "";
   memoryForm.reset();
   submitBtn.textContent = "Simpan Kenangan";
   cancelEditBtn.style.display = "none";
