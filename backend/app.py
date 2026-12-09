@@ -1,4 +1,3 @@
-
 import os
 import re
 from datetime import date
@@ -7,6 +6,7 @@ from flask import Flask, jsonify, request
 from sqlalchemy import or_
 
 from models import db, Memory
+from ai_service import generate_memory_draft, generate_embedding
 
 app = Flask(__name__)
 app.logger.setLevel("INFO")
@@ -21,6 +21,7 @@ def verify_admin_pin():
 
     return True
 
+
 app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
     "DATABASE_URL",
     "postgresql+psycopg://postgres:postgres@localhost:5432/little_things"
@@ -29,6 +30,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
 
+
 @app.before_request
 def log_request():
     app.logger.info(
@@ -36,6 +38,7 @@ def log_request():
         request.method,
         request.path
     )
+
 
 ALLOWED_CATEGORIES = {
     "self-love",
@@ -131,6 +134,7 @@ def validate_memory_data(data, partial=False):
 
     return cleaned, details
 
+
 @app.post("/api/verify-pin")
 def verify_pin_endpoint():
     data = request.get_json(silent=True)
@@ -147,6 +151,7 @@ def verify_pin_endpoint():
         return jsonify({"error": "PIN Admin salah"}), 401
 
     return jsonify({"message": "PIN Admin benar"}), 200
+
 
 @app.get("/")
 def home():
@@ -170,6 +175,75 @@ def health():
             "status": "error",
             "database": "unavailable",
         }), 503
+
+
+# AI MEMORY WRITER
+@app.post("/api/ai/write-memory")
+def ai_write_memory():
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Body harus berupa JSON"}), 400
+
+    raw_notes = (data.get("notes") or "").strip()
+    category = (data.get("category") or "random happiness").strip().lower()
+
+    if not raw_notes:
+        return validation_error({
+            "notes": "Catatan singkat wajib diisi untuk AI Memory Writer"
+        })
+
+    try:
+        draft = generate_memory_draft(raw_notes, category)
+        return jsonify({
+            "title": draft.get("title", "").strip(),
+            "story": draft.get("story", "").strip(),
+        }), 200
+    except Exception:
+        app.logger.exception("AI Memory Writer failed")
+        return jsonify({"error": "Gagal menghasilkan draf kenangan dengan AI"}), 500
+
+
+# SIMILAR MEMORIES (VECTOR SEARCH PGVECTOR)
+@app.get("/api/memories/<int:memory_id>/similar")
+def get_similar_memories(memory_id):
+    try:
+        target = db.session.execute(
+            db.text("SELECT embedding FROM memories WHERE id = :id"),
+            {"id": memory_id},
+        ).fetchone()
+
+        if not target or target[0] is None:
+            return jsonify({"error": "Kenangan atau vektor embedding tidak ditemukan"}), 404
+
+        rows = db.session.execute(
+            db.text("""
+                SELECT id, title, story, memory_date, category, happiness_level,
+                       1 - (embedding <=> :target_vec) AS similarity_score
+                FROM memories
+                WHERE id != :id AND embedding IS NOT NULL
+                ORDER BY embedding <=> :target_vec
+                LIMIT 3
+            """),
+            {"id": memory_id, "target_vec": str(target[0])},
+        ).fetchall()
+
+        results = [
+            {
+                "id": r.id,
+                "title": r.title,
+                "story": r.story,
+                "memory_date": r.memory_date.isoformat() if hasattr(r.memory_date, "isoformat") else str(r.memory_date),
+                "category": r.category,
+                "happiness_level": r.happiness_level,
+                "similarity_score": round(float(r.similarity_score), 4),
+            }
+            for r in rows
+        ]
+        return jsonify(results), 200
+    except Exception:
+        app.logger.exception("Failed to fetch similar memories")
+        return jsonify({"error": "Gagal mencari kenangan serupa"}), 500
 
 
 @app.get("/api/memories")
@@ -223,6 +297,12 @@ def create_memory():
 
     memory = Memory(**cleaned)
 
+    if hasattr(memory, "embedding"):
+        try:
+            memory.embedding = generate_embedding(f"{memory.title}. {memory.story}")
+        except Exception:
+            app.logger.warning("Embedding generation skipped/failed on create")
+
     try:
         db.session.add(memory)
         db.session.commit()
@@ -237,7 +317,7 @@ def create_memory():
 def update_memory(memory_id):
     if not verify_admin_pin():
         return jsonify({"error": "PIN Admin salah atau tidak valid"}), 401
-    
+
     memory = db.session.get(Memory, memory_id)
 
     if memory is None:
@@ -258,6 +338,12 @@ def update_memory(memory_id):
     for field, value in cleaned.items():
         setattr(memory, field, value)
 
+    if hasattr(memory, "embedding") and ("title" in cleaned or "story" in cleaned):
+        try:
+            memory.embedding = generate_embedding(f"{memory.title}. {memory.story}")
+        except Exception:
+            app.logger.warning("Embedding generation skipped/failed on update")
+
     try:
         db.session.commit()
         return jsonify(memory_to_dict(memory)), 200
@@ -271,7 +357,7 @@ def update_memory(memory_id):
 def delete_memory(memory_id):
     if not verify_admin_pin():
         return jsonify({"error": "PIN Admin salah atau tidak valid"}), 401
-    
+
     memory = db.session.get(Memory, memory_id)
 
     if memory is None:
@@ -289,10 +375,8 @@ def delete_memory(memory_id):
         return jsonify({"error": "Gagal menghapus memory"}), 500
 
 
-
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
 
     app.run(host="0.0.0.0", port=5000, debug=True)
-    
