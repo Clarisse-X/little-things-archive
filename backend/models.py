@@ -1,6 +1,7 @@
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import func
+from pgvector.sqlalchemy import Vector
 
 db = SQLAlchemy()
 
@@ -15,6 +16,9 @@ class Memory(db.Model):
     category = db.Column(db.String(50), nullable=False)
     happiness_level = db.Column(db.Integer, nullable=False)
     photo_path = db.Column(db.String(255), nullable=True)
+
+    # Menyimpan embedding dari Gemini, 768 dimensi
+    embedding = db.Column(Vector(768), nullable=True)
 
     created_at = db.Column(
         db.DateTime,
