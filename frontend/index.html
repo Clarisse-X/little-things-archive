@@ -12,6 +12,35 @@
     <p>Tempat menyimpan momen-momen kecil yang bikin bahagia.</p>
   </header>
 
+
+<section id="authSection" class="form-section">
+  <h2>Masuk ke Little Things Archive</h2>
+
+  <form id="loginForm">
+    <label>Username</label>
+    <input id="loginUsername" required autocomplete="username">
+    <label>Password</label>
+    <input id="loginPassword" type="password" required autocomplete="current-password">
+    <button type="submit">Login</button>
+    <p id="loginMessage" class="error"></p>
+  </form>
+
+  <hr>
+
+  <h3>Buat Akun Baru</h3>
+  <form id="registerForm">
+    <label>Username</label>
+    <input id="registerUsername" required minlength="3" maxlength="30">
+    <label>Password (minimal 8 karakter)</label>
+    <input id="registerPassword" type="password" required minlength="8">
+    <button type="submit">Register</button>
+    <p id="registerMessage" class="error"></p>
+  </form>
+</section>
+
+<div id="appContent" style="display:none">
+  <button type="button" id="logoutBtn">Logout</button>
+
   <section class="form-section">
     <h2>Tambah Kenangan</h2>
     <form id="memoryForm">
@@ -93,7 +122,8 @@
       <button type="button" id="pinSubmit" class="btn-pin">Konfirmasi</button>
     </div>
   </div>
+</div>
 
-  <script src="script.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
