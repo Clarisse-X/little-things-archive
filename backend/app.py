@@ -51,6 +51,17 @@ def verify_admin_pin():
 def log_request():
     app.logger.info("%s %s", request.method, request.path)
 
+@app.before_request
+def set_database_user_context():
+    user_id = session.get("user_id")
+
+    db.session.execute(
+        db.text("""
+            SELECT set_config('app.user_id', :user_id, true)
+        """),
+        {"user_id": str(user_id) if user_id else ""}
+    )
+
 
 ALLOWED_CATEGORIES = {
     "self-love", "friendship", "achievement", "family", "random happiness"
@@ -459,19 +470,4 @@ def delete_memory(memory_id):
 
 
 if __name__ == "__main__":
-    with app.app_context():
-        db.create_all()
-
-        # Menambahkan kolom ke tabel lama tanpa menghapus data.
-        db.session.execute(db.text("""
-            ALTER TABLE memories
-            ADD COLUMN IF NOT EXISTS user_id INTEGER
-            REFERENCES users(id)
-        """))
-        db.session.execute(db.text("""
-            CREATE INDEX IF NOT EXISTS ix_memories_user_id
-            ON memories(user_id)
-        """))
-        db.session.commit()
-
     app.run(host="0.0.0.0", port=5000, debug=False)
