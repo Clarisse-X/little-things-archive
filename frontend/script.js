@@ -237,18 +237,14 @@ function renderCard(memory) {
   editBtn.className = "btn-edit";
   editBtn.textContent = "Edit";
   editBtn.addEventListener("click", function () {
-    askPin(function () {
-      startEdit(memory);
-    });
+    startEdit(memory);
   });
 
   const deleteBtn = document.createElement("button");
   deleteBtn.className = "btn-delete";
   deleteBtn.textContent = "Hapus";
   deleteBtn.addEventListener("click", function () {
-    askPin(function () {
-      deleteMemory(memory);
-    });
+    deleteMemory(memory);
   });
 
   const readBtn = document.createElement("button");
@@ -407,85 +403,7 @@ storyModal.addEventListener("click", function (event) {
   if (event.target === storyModal) closeStory();
 });
 
-// =========================
-// ADMIN PIN
-// =========================
 
-const pinModal = document.getElementById("pinModal");
-const pinInput = document.getElementById("pinInput");
-const pinMessage = document.getElementById("pinMessage");
-
-let pendingAction = null;
-let adminPin = "";
-
-function askPin(action) {
-  pendingAction = action;
-  pinInput.value = "";
-  pinMessage.textContent = "";
-  pinMessage.className = "error";
-  pinModal.style.display = "flex";
-  pinInput.focus();
-}
-
-function closePin() {
-  pinModal.style.display = "none";
-  pendingAction = null;
-}
-
-async function submitPin() {
-  const pin = pinInput.value.trim();
-  pinMessage.className = "error";
-
-  if (pin === "") {
-    pinMessage.textContent = "PIN wajib diisi";
-    return;
-  }
-
-  try {
-    const response = await fetch("/api/verify-pin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin })
-    });
-
-    if (response.status === 401 || response.status === 403) {
-      pinMessage.textContent = "PIN salah, coba lagi";
-      pinInput.value = "";
-      return;
-    }
-
-    if (!response.ok) {
-      pinMessage.textContent =
-        "Gagal memeriksa PIN (kode " + response.status + ")";
-      return;
-    }
-
-    adminPin = pin;
-    pinMessage.className = "success";
-    pinMessage.textContent = "PIN benar";
-
-    const action = pendingAction;
-
-    setTimeout(function () {
-      closePin();
-      if (action) action();
-    }, 600);
-
-  } catch (error) {
-    pinMessage.textContent = "Tidak bisa terhubung ke server.";
-  }
-}
-
-document.getElementById("pinSubmit").addEventListener("click", submitPin);
-document.getElementById("closePin").addEventListener("click", closePin);
-
-pinInput.addEventListener("keydown", function (event) {
-  if (event.key === "Enter") submitPin();
-});
-
-pinModal.addEventListener("click", function (event) {
-  if (event.target === pinModal) closePin();
-});
 
 // =========================
 // EDIT KENANGAN
@@ -509,8 +427,6 @@ function startEdit(memory) {
 
 function stopEdit() {
   editingId = null;
-  adminPin = "";
-  pendingAction = null;
   aiStatus.textContent = "";
   memoryForm.reset();
   submitBtn.textContent = "Simpan Kenangan";
@@ -526,6 +442,7 @@ cancelEditBtn.addEventListener("click", function () {
 // HAPUS KENANGAN
 // =========================
 
+
 async function deleteMemory(memory) {
   const sure = confirm(
     'Yakin mau menghapus kenangan "' + memory.title + '"?'
@@ -535,19 +452,12 @@ async function deleteMemory(memory) {
 
   try {
     const response = await fetch(API_URL + "/" + memory.id, {
-      method: "DELETE",
-      headers: { "X-Admin-PIN": adminPin }
+      method: "DELETE"
     });
 
-    adminPin = "";
-
-    if (response.status === 401 || response.status === 403) {
-      alert("PIN salah atau kedaluwarsa. Klik Hapus lagi.");
-      return;
-    }
-
     if (!response.ok) {
-      alert("Gagal menghapus kenangan (kode " + response.status + ").");
+      const result = await response.json();
+      alert(result.error || "Gagal menghapus kenangan.");
       return;
     }
 
@@ -558,6 +468,7 @@ async function deleteMemory(memory) {
     alert("Tidak bisa terhubung ke server. Pastikan backend sudah jalan.");
   }
 }
+
 
 // =========================
 // SIMPAN KENANGAN BARU / EDIT
@@ -621,14 +532,9 @@ memoryForm.addEventListener("submit", async function (event) {
 
     const response = await fetch(url, {
       method: isEditing ? "PUT" : "POST",
-      headers: isEditing
-        ? {
-            "Content-Type": "application/json",
-            "X-Admin-PIN": adminPin
-          }
-        : {
-            "Content-Type": "application/json"
-          },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
         title: title,
         story: story,
@@ -640,12 +546,6 @@ memoryForm.addEventListener("submit", async function (event) {
 
     const result = await response.json();
 
-    if (response.status === 401 || response.status === 403) {
-      stopEdit();
-      document.getElementById("error-title").textContent =
-        "PIN salah atau kedaluwarsa. Klik Edit lagi.";
-      return;
-    }
 
     if (response.status === 400 && result.details) {
       Object.keys(result.details).forEach(function (field) {

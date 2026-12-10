@@ -142,6 +142,7 @@ def validate_memory_data(data, partial=False):
 
 # AUTHENTICATION
 
+
 @app.post("/api/register")
 def register():
     data = request.get_json(silent=True) or {}
@@ -168,21 +169,15 @@ def register():
         db.session.add(user)
         db.session.commit()
 
-        # Memory lama diberikan kepada akun pertama agar tidak hilang.
-        if first_user:
-            db.session.execute(
-                db.text("UPDATE memories SET user_id = :uid WHERE user_id IS NULL"),
-                {"uid": user.id}
-            )
-            db.session.commit()
+        return jsonify({
+            "message": "Registrasi berhasil",
+            "id": user.id,
+            "username": user.username
+        }), 201
 
-        session.clear()
-        session["user_id"] = user.id
-
-        return jsonify({"message": "Registrasi berhasil", "username": user.username}), 201
     except Exception:
         db.session.rollback()
-        app.logger.exception("Registration failed")
+        app.logger.exception("Register failed")
         return jsonify({"error": "Gagal membuat akun"}), 500
 
 
@@ -397,8 +392,13 @@ def create_memory():
 
     try:
         db.session.add(memory)
+        db.session.flush()
+
+        response_data = memory_to_dict(memory)
+
         db.session.commit()
-        return jsonify(memory_to_dict(memory)), 201
+        return jsonify(response_data), 201
+
     except Exception:
         db.session.rollback()
         app.logger.exception("Create memory failed")
@@ -444,12 +444,10 @@ def update_memory(memory_id):
         return jsonify({"error": "Gagal memperbarui memory"}), 500
 
 
+
 @app.delete("/api/memories/<int:memory_id>")
 @login_required
 def delete_memory(memory_id):
-    if not verify_admin_pin():
-        return jsonify({"error": "PIN Admin salah atau tidak valid"}), 401
-
     memory = Memory.query.filter_by(
         id=memory_id, user_id=session["user_id"]
     ).first()
